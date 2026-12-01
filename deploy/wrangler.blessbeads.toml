@@ -1,0 +1,59 @@
+# ============================================================
+# cloud-mail / blessbeads.com —— CI 部署配置（GitHub Actions 使用）
+# 与本地 mail-worker/wrangler.blessbeads.toml 等价，但**不含密码与 JWT**
+# keep_vars = true：未声明的 vars 会保留 Worker 上已有的值，不会覆盖
+# ============================================================
+name = "cloud-mail-blessbeads"
+main = "src/index.js"
+compatibility_date = "2025-06-04"
+keep_vars = true
+
+[observability]
+enabled = true
+
+# 自定义域 mail.blessbeads.com 已在账户级绑定（workers/domains id 8ecb965f…），
+# 不需要在配置里重复声明；CI 用的 cfut_ token 没有 blessbeads 的 zone 权限，
+# 写上 [[routes]] 反而会让 deploy 因 DNS/route 授权失败。
+
+[[d1_databases]]
+binding = "db"
+database_name = "cloud-mail-blessbeads"
+database_id = "7025532a-e1ba-45cb-9af2-4603e1fa6282"
+
+[[kv_namespaces]]
+binding = "kv"
+id = "fb0c60d9277e4af0b34eb5fda724c218"
+
+[[r2_buckets]]
+binding = "r2"
+bucket_name = "blessbeads-mail"
+
+[[send_email]]
+name = "forward"
+
+[ai]
+binding = "ai"
+
+[assets]
+binding = "assets"
+directory = "./dist"
+not_found_handling = "single-page-application"
+run_worker_first = [ "/api/*", "/oss/*", "/static/*", "/attachments/*", "/proxy", "/realtime" ]
+
+[triggers]
+crons = ["0 * * * *"]
+
+[[durable_objects.bindings]]
+name = "ws"
+class_name = "MailHub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["MailHub"]
+
+[vars]
+ai_model = "@cf/meta/llama-3.1-8b-instruct-fast"
+analysis_cache = false
+domain = ["blessbeads.com"]
+admin = "admin@blessbeads.com"
+project_link = "https://mail.blessbeads.com"
