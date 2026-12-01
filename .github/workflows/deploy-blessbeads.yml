@@ -43,18 +43,6 @@ jobs:
         with:
           node-version: 22
 
-      - name: Install worker deps
-        working-directory: src/mail-worker
-        run: pnpm install --no-frozen-lockfile
-
-      - name: Install webmail deps
-        working-directory: src/mail-vue
-        run: pnpm install --no-frozen-lockfile
-
-      - name: Build webmail -> mail-worker/dist
-        working-directory: src/mail-vue
-        run: pnpm run build
-
       - name: Patch brand name (sender display)
         run: |
           # 上游默认用邮箱前缀（admin / support）作为发件人显示名，
@@ -70,6 +58,42 @@ jobs:
           p.write_text(new)
           print("patched sender display name -> Bless Beads")
           PY
+
+      - name: Patch webmail meta + icons
+        run: |
+          # webmail 骨架页里的 title/description/loading alt 是上游品牌，替换为 Bless Beads；
+          # favicon 与 PWA 图标换成品牌莲花标。必须在 build 之前执行。
+          python3 - <<'PY'
+          import pathlib, sys, re
+          p = pathlib.Path("src/mail-vue/index.html")
+          s = p.read_text()
+          before = s
+          s = s.replace("<title>Cloud Mail</title>", "<title>Bless Beads</title>")
+          s = re.sub(
+              r'<meta name="description" content="[^"]*">',
+              '<meta name="description" content="Bless Beads Webmail — secure email for blessbeads.com.">',
+              s, count=1)
+          s = s.replace('alt="Cloud Mail"', 'alt="Bless Beads"')
+          if s == before or "Cloud Mail" in s:
+              sys.exit("webmail meta patch failed: leftover brand string")
+          p.write_text(s)
+          print("patched webmail index.html")
+          PY
+          cp deploy/mail.png src/mail-vue/public/mail.png
+          cp deploy/mail-pwa.png src/mail-vue/public/mail-pwa.png
+          echo "icons replaced ok"
+
+      - name: Install worker deps
+        working-directory: src/mail-worker
+        run: pnpm install --no-frozen-lockfile
+
+      - name: Install webmail deps
+        working-directory: src/mail-vue
+        run: pnpm install --no-frozen-lockfile
+
+      - name: Build webmail -> mail-worker/dist
+        working-directory: src/mail-vue
+        run: pnpm run build
 
       - name: Apply deploy config
         run: cp deploy/wrangler.blessbeads.toml src/mail-worker/wrangler.blessbeads.toml
