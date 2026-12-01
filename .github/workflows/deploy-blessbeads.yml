@@ -78,6 +78,17 @@ jobs:
               sys.exit("webmail meta patch failed: leftover brand string")
           p.write_text(s)
           print("patched webmail index.html")
+
+          # 登录页右下角指向上游 GitHub 仓库的图标，客户可见，移除
+          lp = pathlib.Path("src/mail-vue/src/views/login/index.vue")
+          ls = lp.read_text()
+          ls2 = re.sub(
+              r'\s*<a v-show="settingStore\.settings\.projectLink" class="github"[^>]*>\s*<Icon icon="mingcute:github-line"[^>]*/>\s*</a>',
+              '', ls)
+          if ls2 == ls or "maillab/cloud-mail" in ls2:
+              sys.exit("login page github link patch failed")
+          lp.write_text(ls2)
+          print("removed upstream github link from login page")
           PY
           cp deploy/mail.png src/mail-vue/public/mail.png
           cp deploy/mail-pwa.png src/mail-vue/public/mail-pwa.png
