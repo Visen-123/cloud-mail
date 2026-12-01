@@ -55,6 +55,22 @@ jobs:
         working-directory: src/mail-vue
         run: pnpm run build
 
+      - name: Patch brand name (sender display)
+        run: |
+          # 上游默认用邮箱前缀（admin / support）作为发件人显示名，
+          # 这里统一改为品牌名 Bless Beads，收件人看到 "Bless Beads <support@blessbeads.com>"。
+          python3 - <<'PY'
+          import re, pathlib, sys
+          p = pathlib.Path("src/mail-worker/src/service/email-service.js")
+          s = p.read_text()
+          pat = re.compile(r"if \(!name\) \{\s*name = emailUtils\.getName\(accountRow\.email\);\s*\}")
+          new, n = pat.subn("if (!name) {\n\t\t\tname = 'Bless Beads';\n\t\t}", s)
+          if n != 1:
+              sys.exit(f"brand patch anchor not found (matched {n})")
+          p.write_text(new)
+          print("patched sender display name -> Bless Beads")
+          PY
+
       - name: Apply deploy config
         run: cp deploy/wrangler.blessbeads.toml src/mail-worker/wrangler.blessbeads.toml
 
